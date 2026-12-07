@@ -338,18 +338,21 @@ class RachioStandbySwitch(RachioSwitch):
         self._attr_entity_category = EntityCategory.CONFIG
 
     @property
-    def is_on(self):
-        """Return if the switch is on."""
-        return not self.handler.device_data.get("disabled", False)
+    def is_on(self) -> bool | None:
+        """Return whether the irrigation controller is in standby."""
+        on = self.handler.device_data.get("on")
+        if isinstance(on, bool):
+            return not on
+        return self.handler.device_data.get("disabled")
 
     async def async_turn_on(self, **kwargs: Any) -> None:
-        """Turn the switch on (disable standby)."""
-        # Enable device
+        """Enable standby."""
+        await self.handler.async_set_standby(True)
         await self.coordinator.async_request_refresh()
 
     async def async_turn_off(self, **kwargs: Any) -> None:
-        """Turn the switch off (enable standby)."""
-        # Disable device
+        """Disable standby."""
+        await self.handler.async_set_standby(False)
         await self.coordinator.async_request_refresh()
 
 class RachioRainDelaySwitch(RachioSwitch):
