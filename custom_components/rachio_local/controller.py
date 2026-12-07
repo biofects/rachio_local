@@ -13,6 +13,8 @@ from .const import (
     API_BASE_URL,
     DEVICE_CURRENT_SCHEDULE,
     DEVICE_GET_ENDPOINT,
+    DEVICE_OFF,
+    DEVICE_ON,
     DEVICE_STOP_WATER,
     SCHEDULE_START,
     SCHEDULE_STOP,
@@ -211,6 +213,17 @@ class RachioControllerHandler:
         except Exception as err:
             _LOGGER.error(f"[POLL] Error updating controller: {err}")
             raise
+
+    async def async_set_standby(self, standby: bool) -> None:
+        """Enable or disable standby on the irrigation controller."""
+        endpoint = DEVICE_OFF if standby else DEVICE_ON
+        async with ClientSession() as session:
+            async with session.put(
+                f"{API_BASE_URL}/{endpoint}",
+                headers=self.headers,
+                json={"id": self.device_id},
+            ) as response:
+                response.raise_for_status()
 
     async def async_start_zone(self, zone_id, duration=600):
         """Start a zone."""
