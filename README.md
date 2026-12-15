@@ -433,6 +433,17 @@ My Home Assistant runs in Docker on a server. I don't use the supervised version
 
 ## 🚀 Installation Instructions
 
+### Controller schedule history
+
+The schedule status sensor records `last_observed_run` in UTC when a poll first
+sees a schedule running. It restores the observation after a restart. Runs that
+finish between polls or while Home Assistant is offline may be missed. The time
+is the first observation, which can be later than the controller start time.
+
+Zone and schedule status sensors expose available controller fields including
+`enabled`, `summary`, `cycle_soak`, `total_duration`, and `last_watered_ms`
+(Unix milliseconds). Missing fields are omitted.
+
 ### HACS (Recommended)
 
 1. Ensure [HACS](https://hacs.xyz/) is installed in your Home Assistant.

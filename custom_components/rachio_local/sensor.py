@@ -19,6 +19,7 @@ from homeassistant.helpers.restore_state import RestoreEntity
 
 from homeassistant.util import dt as dt_util
 
+from .run_history import attributes, observe_run
 from .const import (
     DOMAIN,
     STATE_ONLINE,
@@ -203,6 +204,11 @@ class RachioZoneStatusSensor(RachioBaseEntity, SensorEntity):
         self.zone_name = zone.get("name", f"Zone {zone.get('zoneNumber', '')}")
         self._attr_name = f"{self.zone_name} Status"
         self._attr_unique_id = f"{handler.device_id}_{self.zone_id}_status"
+
+    @property
+    def extra_state_attributes(self):
+        """Expose the current zone metadata."""
+        return attributes(self.handler.zones, self.zone_id)
 
     @property
     def native_value(self):
@@ -431,7 +437,7 @@ class RachioValveRSSISensor(RachioBaseEntity, SensorEntity):
                 }
         return {}
 
-class RachioScheduleStatusSensor(RachioBaseEntity, SensorEntity):
+class RachioScheduleStatusSensor(RachioBaseEntity, SensorEntity, RestoreEntity):
     """Sensor showing schedule running status for controller."""
     def __init__(self, coordinator, handler, schedule):
         super().__init__(coordinator, handler)
@@ -439,6 +445,37 @@ class RachioScheduleStatusSensor(RachioBaseEntity, SensorEntity):
         self.schedule_name = schedule.get("name", "Schedule")
         self._attr_name = f"{self.schedule_name} Schedule Status"
         self._attr_unique_id = f"{handler.device_id}_{self.schedule_id}_schedule_status"
+
+        self._history = {}
+
+    async def async_added_to_hass(self):
+        """Restore observations before processing the current poll."""
+        await super().async_added_to_hass()
+        previous = await self.async_get_last_state()
+        if previous:
+            self._history = {
+                key: previous.attributes[key]
+                for key in ("last_observed_run", "observed_running")
+                if key in previous.attributes
+            }
+        self._observe()
+
+    def _observe(self):
+        self._history = observe_run(
+            self._history, self.schedule_id in self.handler.running_schedules,
+            dt_util.utcnow(),
+        )
+
+    @callback
+    def _handle_coordinator_update(self):
+        if self.coordinator.last_update_success:
+            self._observe()
+        super()._handle_coordinator_update()
+
+    @property
+    def extra_state_attributes(self):
+        """Expose schedule details and the last observed run."""
+        return {**attributes(self.handler.schedules, self.schedule_id), **self._history}
 
     @property
     def native_value(self):
