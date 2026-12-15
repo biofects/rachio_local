@@ -461,8 +461,11 @@ class RachioScheduleStatusSensor(RachioBaseEntity, SensorEntity, RestoreEntity):
         self._observe()
 
     def _observe(self):
+        current = self.handler.running_schedules.get(self.schedule_id)
+        if current and current.get("optimistic"):
+            return
         self._history = observe_run(
-            self._history, self.schedule_id in self.handler.running_schedules,
+            self._history, current is not None,
             dt_util.utcnow(),
         )
 
